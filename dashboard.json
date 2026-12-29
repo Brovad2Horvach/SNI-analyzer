@@ -1,0 +1,312 @@
+{
+  "uid": "passive-hello-local",
+  "title": "Beamdy — входящие HTTPS-соединения",
+  "schemaVersion": 39,
+  "version": 7,
+  "refresh": "15s",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Полный ClientHello",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(beamdy_clienthello_total{result=\"complete\"}) or (0 * max(up{job=\"beamdy-passive\"} == 1))",
+          "legendFormat": "",
+          "instant": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Без полного ClientHello (определённые исходы)",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(beamdy_clienthello_total{result=~\"partial|no_payload|other\"}) or (0 * max(up{job=\"beamdy-passive\"} == 1))",
+          "legendFormat": "",
+          "instant": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Полный ClientHello, % определённых с запуска",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(beamdy_clienthello_total{result=\"complete\"}) / ((sum(beamdy_clienthello_total{result=\"complete\"}) + sum(beamdy_clienthello_total{result=~\"partial|no_payload|other\"})) > 0)",
+          "legendFormat": "",
+          "instant": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Полных на одно соединение без полного ClientHello",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(beamdy_clienthello_total{result=\"complete\"}) / (sum(beamdy_clienthello_total{result=~\"partial|no_payload|other\"}) > 0)",
+          "legendFormat": "",
+          "instant": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Видимый SNI и исход с запуска",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(target,result)(beamdy_sni_total)",
+          "instant": true,
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "SNI по провайдерам, регионам и адресам",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(target,provider,region,address,result)(beamdy_sni_total)",
+          "instant": true,
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Накопленные исходы по провайдерам и регионам",
+      "type": "table",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(address,provider,region,result)(beamdy_clienthello_total)",
+          "legendFormat": "",
+          "instant": true,
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Доля полных ClientHello по сети, %",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum by(address,provider,region)(beamdy_clienthello_total{result=\"complete\"}) / sum by(address,provider,region)(beamdy_clienthello_total{result!=\"unknown\"})",
+          "legendFormat": "{{provider}} · {{region}} · {{address}}",
+          "instant": false,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Ожидают классификации",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "beamdy_hello_pending",
+          "legendFormat": "",
+          "instant": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Потери при наблюдении",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "beamdy_capture_drops + ignoring() beamdy_capture_skipped_total",
+          "legendFormat": "",
+          "instant": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Метод подсчёта",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "complete — наблюдался непрерывный диапазон до конца сообщения; partial — распознано начало, сообщение неполное; no_payload — нет данных; other — другой формат; unknown — недостаточно сведений. Проценты исключают unknown. [IP Geolocation by DB-IP](https://db-ip.com). SNI — видимое имя (при ECH внешнее). other — другое имя, absent — подтверждено отсутствие SNI, unknown — недостаточно данных."
+      }
+    },
+    {
+      "id": 10,
+      "title": "Все исходы за 15 минут",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(address,provider,region,result)(increase(beamdy_clienthello_total{result!=\"unknown\"}[15m]))",
+          "legendFormat": "{{address}} · {{provider}} · {{region}} · {{result}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Доля полных ClientHello за 15 минут, %",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum by(address,provider,region)(increase(beamdy_clienthello_total{result=\"complete\"}[15m])) / (sum by(address,provider,region)(increase(beamdy_clienthello_total{result!=\"unknown\"}[15m])) > 0)",
+          "legendFormat": "{{address}} · {{provider}} · {{region}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Возраст последнего цикла захвата, секунды",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - beamdy_capture_tick_seconds",
+          "legendFormat": "Возраст"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Неопределённые исходы с запуска",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(beamdy_clienthello_total{result=\"unknown\"}) or (0 * max(up{job=\"beamdy-passive\"} == 1))",
+          "instant": true
+        }
+      ]
+    }
+  ]
+}

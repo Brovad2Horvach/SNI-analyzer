@@ -1,0 +1,39 @@
+[Unit]
+Description=Passive TLS ClientHello Prometheus exporter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# Must define INTERFACE, ADDRESSES and DOMAIN.
+EnvironmentFile=/etc/beamdy/tls-observer.env
+ExecStart=/usr/local/bin/tls-observer
+Restart=on-failure
+RestartSec=2
+
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+
+# Go soft limit first, hard limit second.
+Environment=GOMEMLIMIT=256MiB
+MemoryMax=384M
+TasksMax=64
+LimitNOFILE=1024
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_PACKET AF_INET AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
