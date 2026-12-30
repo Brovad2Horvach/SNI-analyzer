@@ -1,8 +1,8 @@
 {
   "uid": "passive-hello-local",
-  "title": "Beamdy — входящие HTTPS-соединения",
+  "title": "SNI Analyzer — входящие HTTPS-соединения",
   "schemaVersion": 39,
-  "version": 7,
+  "version": 8,
   "refresh": "15s",
   "time": {
     "from": "now-3h",
@@ -23,7 +23,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(beamdy_clienthello_total{result=\"complete\"}) or (0 * max(up{job=\"beamdy-passive\"} == 1))",
+          "expr": "sum(sni_analyzer_clienthello_total{source=~\"$source\",result=\"complete\"}) or (0 * max(up{job=\"tls-observer\"} == 1))",
           "legendFormat": "",
           "instant": true,
           "format": "time_series"
@@ -44,7 +44,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(beamdy_clienthello_total{result=~\"partial|no_payload|other\"}) or (0 * max(up{job=\"beamdy-passive\"} == 1))",
+          "expr": "sum(sni_analyzer_clienthello_total{source=~\"$source\",result=~\"partial|no_payload|other\"}) or (0 * max(up{job=\"tls-observer\"} == 1))",
           "legendFormat": "",
           "instant": true,
           "format": "time_series"
@@ -65,7 +65,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(beamdy_clienthello_total{result=\"complete\"}) / ((sum(beamdy_clienthello_total{result=\"complete\"}) + sum(beamdy_clienthello_total{result=~\"partial|no_payload|other\"})) > 0)",
+          "expr": "100 * sum(sni_analyzer_clienthello_total{source=~\"$source\",result=\"complete\"}) / ((sum(sni_analyzer_clienthello_total{source=~\"$source\",result=\"complete\"}) + sum(sni_analyzer_clienthello_total{source=~\"$source\",result=~\"partial|no_payload|other\"})) > 0)",
           "legendFormat": "",
           "instant": true,
           "format": "time_series"
@@ -86,7 +86,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(beamdy_clienthello_total{result=\"complete\"}) / (sum(beamdy_clienthello_total{result=~\"partial|no_payload|other\"}) > 0)",
+          "expr": "sum(sni_analyzer_clienthello_total{source=~\"$source\",result=\"complete\"}) / (sum(sni_analyzer_clienthello_total{source=~\"$source\",result=~\"partial|no_payload|other\"}) > 0)",
           "legendFormat": "",
           "instant": true,
           "format": "time_series"
@@ -107,7 +107,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by(target,result)(beamdy_sni_total)",
+          "expr": "sum by(target,result)(sni_analyzer_sni_total{source=~\"$source\"})",
           "instant": true,
           "format": "table"
         }
@@ -127,7 +127,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by(target,provider,region,address,result)(beamdy_sni_total)",
+          "expr": "sum by(target,provider,region,address,result)(sni_analyzer_sni_total{source=~\"$source\"})",
           "instant": true,
           "format": "table"
         }
@@ -147,7 +147,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by(address,provider,region,result)(beamdy_clienthello_total)",
+          "expr": "sum by(address,provider,region,result)(sni_analyzer_clienthello_total{source=~\"$source\"})",
           "legendFormat": "",
           "instant": true,
           "format": "table"
@@ -168,7 +168,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum by(address,provider,region)(beamdy_clienthello_total{result=\"complete\"}) / sum by(address,provider,region)(beamdy_clienthello_total{result!=\"unknown\"})",
+          "expr": "100 * sum by(address,provider,region)(sni_analyzer_clienthello_total{source=~\"$source\",result=\"complete\"}) / sum by(address,provider,region)(sni_analyzer_clienthello_total{source=~\"$source\",result!=\"unknown\"})",
           "legendFormat": "{{provider}} · {{region}} · {{address}}",
           "instant": false,
           "format": "time_series"
@@ -189,7 +189,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "beamdy_hello_pending",
+          "expr": "sni_analyzer_hello_pending",
           "legendFormat": "",
           "instant": true,
           "format": "time_series"
@@ -210,7 +210,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "beamdy_capture_drops + ignoring() beamdy_capture_skipped_total",
+          "expr": "sni_analyzer_capture_drops + ignoring() sni_analyzer_capture_skipped_total",
           "legendFormat": "",
           "instant": true,
           "format": "time_series"
@@ -246,7 +246,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by(address,provider,region,result)(increase(beamdy_clienthello_total{result!=\"unknown\"}[15m]))",
+          "expr": "sum by(address,provider,region,result)(increase(sni_analyzer_clienthello_total{source=~\"$source\",result!=\"unknown\"}[15m]))",
           "legendFormat": "{{address}} · {{provider}} · {{region}} · {{result}}"
         }
       ]
@@ -265,7 +265,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum by(address,provider,region)(increase(beamdy_clienthello_total{result=\"complete\"}[15m])) / (sum by(address,provider,region)(increase(beamdy_clienthello_total{result!=\"unknown\"}[15m])) > 0)",
+          "expr": "100 * sum by(address,provider,region)(increase(sni_analyzer_clienthello_total{source=~\"$source\",result=\"complete\"}[15m])) / (sum by(address,provider,region)(increase(sni_analyzer_clienthello_total{source=~\"$source\",result!=\"unknown\"}[15m])) > 0)",
           "legendFormat": "{{address}} · {{provider}} · {{region}}"
         }
       ]
@@ -284,7 +284,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - beamdy_capture_tick_seconds",
+          "expr": "time() - sni_analyzer_capture_tick_seconds",
           "legendFormat": "Возраст"
         }
       ]
@@ -303,10 +303,41 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(beamdy_clienthello_total{result=\"unknown\"}) or (0 * max(up{job=\"beamdy-passive\"} == 1))",
+          "expr": "sum(sni_analyzer_clienthello_total{source=~\"$source\",result=\"unknown\"}) or (0 * max(up{job=\"tls-observer\"} == 1))",
           "instant": true
         }
       ]
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "source",
+        "label": "Источник",
+        "multi": true,
+        "includeAll": true,
+        "allValue": "client|blackbox",
+        "current": {
+          "text": "client",
+          "value": "client"
+        },
+        "options": [
+          {
+            "text": "client",
+            "value": "client",
+            "selected": true
+          },
+          {
+            "text": "blackbox",
+            "value": "blackbox",
+            "selected": false
+          }
+        ],
+        "description": "client — остальные IP, blackbox — адреса мониторинга. All — обе группы с момента обновления. Показатели самого анализатора общие.",
+        "type": "custom",
+        "query": "client,blackbox",
+        "hide": 0
+      }
+    ]
+  }
 }

@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"beamdy/tls-observer/internal/observer"
+	"sni_analyzer/tls-observer/internal/observer"
 )
 
 const (

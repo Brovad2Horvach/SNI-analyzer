@@ -20,8 +20,8 @@
 |---|---|
 | `INTERFACE` | интерфейс Ethernet |
 | `ADDRESSES` | IPv4 серверов через запятую, без пробелов |
-| `DOMAIN` | ASCII-имя для категории SNI |
-| MMDB | `/var/lib/beamdy-geo/asn.mmdb`, `city.mmdb` (читаются при старте) |
+| `DOMAIN` | Необязателен. Без него target содержит видимое имя SNI. Если задан, остальные имена объединяются в other. |
+| MMDB | `/var/lib/sni_analyzer-geo/asn.mmdb`, `city.mmdb` (читаются при старте) |
 | Метрики | `http://127.0.0.1:9819/metrics` |
 
 ## Установка
@@ -30,20 +30,20 @@ Unit написан заново (оригинального не было). Е�
 `ExecStart` и при необходимости права, и сохраните прежнее имя сервиса.
 
     sudo install -m 0755 bin/tls-observer /usr/local/bin/tls-observer
-    sudo install -D -m 0644 deploy/tls-observer.env.example /etc/beamdy/tls-observer.env
-    sudoedit /etc/beamdy/tls-observer.env
-    sudo install -m 0644 deploy/beamdy-tls-observer.service /etc/systemd/system/
+    sudo install -D -m 0644 deploy/tls-observer.env.example /etc/sni_analyzer/tls-observer.env
+    sudoedit /etc/sni_analyzer/tls-observer.env
+    sudo install -m 0644 deploy/sni_analyzer-tls-observer.service /etc/systemd/system/
     # сначала остановите Python-экспортер: порт 9819 общий
     sudo systemctl daemon-reload
-    sudo systemctl enable --now beamdy-tls-observer
-    curl -s http://127.0.0.1:9819/metrics | grep '^beamdy_'
+    sudo systemctl enable --now sni_analyzer-tls-observer
+    curl -s http://127.0.0.1:9819/metrics | grep '^sni_analyzer_'
 
 `DynamicUser=yes` требует, чтобы MMDB читались любым пользователем. Откат: остановить сервис и
 запустить прежний.
 
 ## Отличия от Python-версии
 
-- Имена, метки и HELP метрик `beamdy_*`, включая `_total` и `_created`, сохранены.
+- Метрики используют префикс `sni_analyzer_`. Метки и суффиксы `_total` и `_created` сохранены.
 - `python_*` отсутствуют; есть `go_*` и `process_*`. Панели Grafana на `python_*` перестанут работать.
 - Отдаётся текстовый формат Prometheus 0.0.4; OpenMetrics не согласуется.
 - Захваченные байты потока хранятся в фиксированном буфере 8 КиБ (первая копия байта побеждает).
@@ -65,7 +65,7 @@ Unit написан заново (оригинального не было). Е�
 - Первый TLS record короче 6 байт даёт `tcp_prefix=other`, хотя ClientHello может быть `complete`.
 - Дропы проверяются раз в секунду: поток, закрытый новым SYN до проверки, может остаться `partial`.
 - Пакеты с IP total length = 0 (offload) не учитываются; минимальные IHL/data offset не проверяются.
-- Лимит 8192 потоков; лишние SYN считаются в `beamdy_capture_skipped_total`.
+- Лимит 8192 потоков; лишние SYN считаются в `sni_analyzer_capture_skipped_total`.
 
 ## Тесты
 
@@ -79,3 +79,30 @@ Unit написан заново (оригинального не было). Е�
 
 `vendor/` взят из пакетов репозитория Ubuntu 24.04 (версии в `go.mod`); они могут отличаться от
 upstream-тегов патчами дистрибутива. Лицензии: `third_party_licenses/`.
+
+## Источник соединения
+
+В /etc/sni_analyzer/tls-observer.env задайте MONITORING_IPS через запятую
+и перезапустите sni_analyzer-tls-observer. Принимаются только отдельные IPv4.
+Совпадение с адресом клиента даёт source="blackbox", остальные соединения
+получают source="client". Пустой список относит весь трафик к client.
+За общим NAT различить процессы по IP нельзя. Проверяйте список при смене
+исходящих адресов мониторинга. IP клиентов в метки не записываются.
+
+Метка есть у total и created для TCP, Hello, SNI, path, фрагментации и TTL.
+Потери захвата, лимиты серий и нагрузка общие. Исторические ряды без source
+исключены из обеих групп. В дашбордах по умолчанию выбран client.
+
+## Обновление с beamdy-passive
+
+См. [пассивные наблюдения и правила](PASSIVE.md). На существующем сервере
+оставьте прежний unit и job, задайте `GEO_DIR=/var/lib/beamdy-geo` и уберите
+`DOMAIN` для динамического SNI. По умолчанию используется /var/lib/sni_analyzer-geo.
+Сохраните копии бинарника, unit и конфигурации Prometheus перед обновлением.
+Для job `beamdy-passive` замените `tls-observer` в копиях новых правил и
+JSON дашбордов на имя этого задания. После переключения подключите через
+rule_files также deploy/beamdy-compat.rules.yml для прежних запросов beamdy_*.
+Этот файл нужен только после остановки старого экспортера. Он создаёт
+совместимые ряды в Prometheus, на самом /metrics остаётся префикс sni_analyzer_.
+В дашборде доменов укажите интерфейс и instance задания node. При включении
+динамического режима видимые имена SNI сохраняются в Prometheus.

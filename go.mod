@@ -1,4 +1,4 @@
-module beamdy/tls-observer
+module sni_analyzer/tls-observer
 
 go 1.22
 

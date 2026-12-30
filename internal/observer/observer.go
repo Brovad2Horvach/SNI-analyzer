@@ -7,7 +7,7 @@ import (
 	"net/netip"
 	"time"
 
-	"beamdy/tls-observer/internal/tlshello"
+	"sni_analyzer/tls-observer/internal/tlshello"
 )
 
 const (
@@ -27,11 +27,13 @@ type Key struct {
 
 // Result is reported once for every established flow.
 type Result struct {
+	Fragment               tlshello.Fragment
 	Key                    Key
 	Prefix, Reception, SNI string
 }
 
 type segment struct {
+	ttl      byte
 	key      Key
 	inbound  bool
 	seq, ack uint32
@@ -53,6 +55,7 @@ func decode(f []byte, local map[[4]byte]bool) (s segment, ok bool) {
 	}
 	sport := binary.BigEndian.Uint16(f[tcp:])
 	dport := binary.BigEndian.Uint16(f[tcp+2:])
+	s.ttl = f[22]
 	s.seq = binary.BigEndian.Uint32(f[tcp+4:])
 	s.ack = binary.BigEndian.Uint32(f[tcp+8:])
 	s.flags = f[tcp+13]
@@ -77,6 +80,7 @@ func decode(f []byte, local map[[4]byte]bool) (s segment, ok bool) {
 }
 
 type flow struct {
+	ttl                          TTL
 	base, serverAck, acked       uint32
 	hasServerAck                 bool
 	established, loss, clientFin bool
@@ -98,6 +102,8 @@ func (f *flow) reception() string {
 
 // Observer holds at most MaxFlows flows.
 type Observer struct {
+	tracked map[Key]*progress
+	report  func(Progress)
 	flows   map[Key]*flow
 	local   map[[4]byte]bool
 	target  string
@@ -115,19 +121,36 @@ func New(target string, local []netip.Addr, emit func(Result), skipped func()) *
 	return &Observer{flows: map[Key]*flow{}, local: set, target: target, emit: emit, skipped: skipped}
 }
 
-func (o *Observer) finish(k Key) {
+func (o *Observer) finish(k Key, now time.Duration) {
 	f := o.flows[k]
 	delete(o.flows, k)
 	if f.established {
-		o.emit(Result{k, f.prefix.Result(), f.reception(), f.message.SNI(o.target)})
+		r := Result{Key: k, Prefix: f.prefix.Result(), Reception: f.reception(), SNI: f.message.SNI(o.target)}
+		if !f.loss && (r.Reception == "partial" || r.Reception == "complete") {
+			r.Fragment = f.message.Fragment()
+		}
+		o.emit(r)
+		o.follow(k, f, r, now)
+	} else if o.report != nil {
+		reason := "syn_only"
+		if f.hasServerAck {
+			reason = "no_final_ack"
+		}
+		if f.loss {
+			reason = "capture_gap"
+		}
+		o.report(Progress{f.ttl, k, "unknown", reason, 0})
 	}
 }
 
 // Expire finishes flows past their deadline and returns the number still pending.
 func (o *Observer) Expire(now time.Duration) (pending int) {
+	for k, p := range o.tracked {
+		o.expireProgress(k, p, now)
+	}
 	for k, f := range o.flows {
 		if f.deadline <= now {
-			o.finish(k)
+			o.finish(k, now)
 		} else if f.established {
 			pending++
 		}
@@ -137,6 +160,9 @@ func (o *Observer) Expire(now time.Duration) (pending int) {
 
 // MarkLoss records that the sensor dropped packets while these flows were open.
 func (o *Observer) MarkLoss() {
+	for _, p := range o.tracked {
+		p.loss = true
+	}
 	for _, f := range o.flows {
 		f.loss = true
 	}
@@ -149,15 +175,28 @@ func (o *Observer) Packet(frame []byte, now time.Duration) {
 		return
 	}
 	if s.inbound && s.flags&(syn|ack) == syn {
+		if p := o.tracked[s.key]; p != nil {
+			if p.clientBase == s.seq+1 {
+				return
+			}
+			o.endProgress(s.key, p, "reused")
+		}
 		o.open(s, now)
 		return
 	}
 	f := o.flows[s.key]
 	if f == nil {
+		if p := o.tracked[s.key]; p != nil {
+			o.advance(s, p, now)
+		}
 		return
 	}
 	if s.inbound {
+		f.ttl.observe(s)
 		if o.client(f, s, now) {
+			if p := o.tracked[s.key]; p != nil && s.flags&(fin|rst) != 0 {
+				o.advance(s, p, now)
+			}
 			return
 		}
 	} else {
@@ -174,7 +213,7 @@ func (o *Observer) Packet(frame []byte, now time.Duration) {
 func (o *Observer) open(s segment, now time.Duration) {
 	f := o.flows[s.key]
 	if f != nil && f.base != s.seq+1 {
-		o.finish(s.key)
+		o.finish(s.key, now)
 		f = nil
 	}
 	if f == nil {
@@ -184,6 +223,7 @@ func (o *Observer) open(s segment, now time.Duration) {
 		}
 		o.flows[s.key] = &flow{base: s.seq + 1, deadline: now + window}
 	}
+	o.flows[s.key].ttl.observe(s)
 }
 
 func (o *Observer) client(f *flow, s segment, now time.Duration) (finished bool) {
@@ -198,7 +238,7 @@ func (o *Observer) client(f *flow, s segment, now time.Duration) (finished bool)
 	f.prefix.Feed(offset, s.payload)
 	f.message.Feed(offset, s.payload, s.wireLen)
 	if f.message.Terminal() {
-		o.finish(s.key)
+		o.finish(s.key, now)
 		return true
 	}
 	return false

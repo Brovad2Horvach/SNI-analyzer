@@ -12,19 +12,18 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
-	"beamdy/tls-observer/internal/capture"
-	"beamdy/tls-observer/internal/exporter"
-	"beamdy/tls-observer/internal/observer"
+	"sni_analyzer/tls-observer/internal/capture"
+	"sni_analyzer/tls-observer/internal/exporter"
+	"sni_analyzer/tls-observer/internal/observer"
 )
 
 const (
-	asnPath  = "/var/lib/beamdy-geo/asn.mmdb"
-	cityPath = "/var/lib/beamdy-geo/city.mmdb"
-	listen   = "127.0.0.1:9819"
-	batch    = 4096
+	listen = "127.0.0.1:9819"
+	batch  = 4096
 )
 
 func env(name string) (string, error) {
@@ -36,10 +35,7 @@ func env(name string) (string, error) {
 }
 
 func domain() (string, error) {
-	v, err := env("DOMAIN")
-	if err != nil {
-		return "", err
-	}
+	v := os.Getenv("DOMAIN") // Empty enables automatic SNI labels.
 	b := []byte(v)
 	for i, c := range b {
 		if c >= 0x80 {
@@ -73,7 +69,11 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	geo, err := exporter.OpenGeo(asnPath, cityPath)
+	dir := os.Getenv("GEO_DIR")
+	if dir == "" {
+		dir = "/var/lib/sni_analyzer-geo"
+	}
+	geo, err := exporter.OpenGeo(filepath.Join(dir, "asn.mmdb"), filepath.Join(dir, "city.mmdb"))
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,11 @@ func run(ctx context.Context) error {
 	defer source.Close()
 
 	metrics := exporter.New(geo)
+	if err := metrics.SetMonitoringIPs(os.Getenv("MONITORING_IPS")); err != nil {
+		return err
+	}
 	obs := observer.New(target, local, metrics.Emit, metrics.Skipped)
+	obs.TrackProgress(metrics.Progress)
 	listener, err := net.Listen("tcp", listen)
 	if err != nil {
 		return err
@@ -129,6 +133,7 @@ func run(ctx context.Context) error {
 				metrics.Drops.Set(float64(drops))
 			}
 			metrics.Pending.Set(float64(obs.Expire(now)))
+			metrics.Tracking.Set(float64(obs.Tracking()))
 			metrics.Heartbeat.SetToCurrentTime()
 			tick = now + time.Second
 		}

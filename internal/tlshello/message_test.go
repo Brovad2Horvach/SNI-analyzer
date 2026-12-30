@@ -23,7 +23,7 @@ func TestTwoRecordsAtEverySplit(t *testing.T) {
 		var whole, short Message
 		whole.Feed(0, data, len(data))
 		short.Feed(0, data[:len(data)-1], len(data)-1)
-		if whole.State() != "complete" || whole.SNI(name) != name {
+		if whole.State() != "complete" || whole.SNI(name) != name || whole.SNI("") != name || whole.SNI("another.org") != "other" {
 			t.Fatalf("cut %d: %s/%s", cut, whole.State(), whole.SNI(name))
 		}
 		if short.State() != "partial" {

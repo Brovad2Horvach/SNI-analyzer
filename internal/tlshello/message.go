@@ -24,11 +24,12 @@ func (s *sampleBuf) has(i int) bool { return s.have[i/64]&(1<<(i%64)) != 0 }
 // Message measures wire coverage of a ClientHello. Memory per value is bounded:
 // one fixed buffer plus at most 2*(maxSegments+1) ranges.
 type Message struct {
-	coverage   []span // merged wire ranges
-	samples    []span // ranges of kept captured slices
-	buf        *sampleBuf
-	state      string
-	recognized bool
+	first, expected int
+	coverage        []span // merged wire ranges
+	samples         []span // ranges of kept captured slices
+	buf             *sampleBuf
+	state           string
+	recognized      bool
 }
 
 // State is no_payload, partial, complete, other or unknown.
@@ -74,6 +75,9 @@ func (m *Message) Feed(offset int, data []byte, length int) {
 		return
 	}
 	end := min(offset+length, limit)
+	if offset == 0 && m.first == 0 {
+		m.first = end
+	}
 	m.cover(offset, end)
 	if !m.sample(offset, data, end) || len(m.coverage) > maxSegments {
 		m.state = "unknown"
@@ -179,6 +183,10 @@ func (m *Message) evaluate() {
 			if target > limit {
 				m.state = "unknown"
 				return
+			}
+			// Exact TCP offset only once the final TLS record header is known.
+			if consumed+size >= target {
+				m.expected = pos + target - consumed
 			}
 			if consumed+available >= target {
 				m.state = "complete"

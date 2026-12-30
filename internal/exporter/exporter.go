@@ -14,12 +14,14 @@ import (
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"beamdy/tls-observer/internal/observer"
+	"sni_analyzer/tls-observer/internal/observer"
 )
 
 const (
-	cacheSize = 4096
-	maxGroups = 3000
+	cacheSize       = 4096
+	maxGroups       = 3000
+	maxDomains      = 1000
+	maxDomainSeries = 10000
 )
 
 type labels struct{ provider, region string }
@@ -122,10 +124,16 @@ func (c *counter) with(values ...string) prometheus.Counter {
 
 // Metrics is the full metric set of the exporter.
 type Metrics struct {
-	registry                               *prometheus.Registry
-	connections, prefix, hello, sni, skips *counter
-	Heartbeat, Drops, Pending              prometheus.Gauge
-	geo                                    *Geo
+	monitoring                                             map[[4]byte]bool
+	fragments, fragmentEvents, fragmentOverflow            *counter
+	ttl, ttlEvents, ttlOverflow                            *counter
+	domains                                                map[string]bool
+	domainSeries                                           map[string]bool
+	registry                                               *prometheus.Registry
+	connections, prefix, hello, sni, skips, path, overflow *counter
+	Tracking                                               prometheus.Gauge
+	Heartbeat, Drops, Pending                              prometheus.Gauge
+	geo                                                    *Geo
 }
 
 // New registers all metrics in a private registry.
@@ -147,30 +155,96 @@ func New(geo *Geo) *Metrics {
 		return g
 	}
 	m := &Metrics{
+		domains: make(map[string]bool), domainSeries: make(map[string]bool),
 		registry:    r,
 		geo:         geo,
-		connections: newCounter("beamdy_tcp_connections", "Observed established TCP connections, classified once", "address", "provider", "region", "outcome"),
-		prefix:      newCounter("beamdy_tcp_prefix", "Observed client stream prefix", "address", "provider", "region", "result"),
-		hello:       newCounter("beamdy_clienthello", "ClientHello message wire coverage", "address", "provider", "region", "result"),
-		sni:         newCounter("beamdy_sni", "Visible SNI category per observed connection", "address", "provider", "region", "result", "target"),
-		skips:       newCounter("beamdy_capture_skipped", "New SYNs ignored at flow limit"),
-		Heartbeat:   gauge("beamdy_capture_tick_seconds", "Last completed capture housekeeping pass"),
-		Drops:       gauge("beamdy_capture_drops", "Kernel capture drops since capture opened"),
-		Pending:     gauge("beamdy_hello_pending", "Established connections awaiting classification"),
+		connections: newCounter("sni_analyzer_tcp_connections", "Observed established TCP connections, classified once", "source", "address", "provider", "region", "outcome"),
+		prefix:      newCounter("sni_analyzer_tcp_prefix", "Observed client stream prefix", "source", "address", "provider", "region", "result"),
+		hello:       newCounter("sni_analyzer_clienthello", "ClientHello message wire coverage", "source", "address", "provider", "region", "result"),
+		sni:         newCounter("sni_analyzer_sni", "Visible SNI name or category per observed connection", "source", "address", "provider", "region", "result", "target"),
+		path:        newCounter("sni_analyzer_path", "One final transport observation per tracked attempt", "source", "address", "provider", "region", "asn", "target", "outcome", "acked", "ack_kib"),
+		overflow:    newCounter("sni_analyzer_path_overflow", "Transport events omitted at label limit"),
+		Tracking:    gauge("sni_analyzer_tracking", "Flows monitored after ClientHello"),
+		skips:       newCounter("sni_analyzer_capture_skipped", "New SYNs ignored at flow limit"),
+		Heartbeat:   gauge("sni_analyzer_capture_tick_seconds", "Last completed capture housekeeping pass"),
+		Drops:       gauge("sni_analyzer_capture_drops", "Kernel capture drops since capture opened"),
+		Pending:     gauge("sni_analyzer_hello_pending", "Established connections awaiting classification"),
 	}
+	m.fragments = newCounter("sni_analyzer_fragment", "Incomplete ClientHello wire coverage, including TLS headers", "source", "address", "provider", "region", "target", "stage", "expected", "received", "missing", "first")
+	m.fragmentEvents = newCounter("sni_analyzer_fragment_events", "Recognized ClientHello by observed TCP coverage", "source", "stage")
+	for _, s := range []string{"single", "assembled", "first", "later", "gap", "undetermined"} {
+		for _, src := range []string{"client", "blackbox"} {
+			m.fragmentEvents.with(src, s)
+		}
+	}
+	m.fragmentOverflow = newCounter("sni_analyzer_fragment_overflow", "Dropped fragment details at series limit")
+	m.fragmentOverflow.with()
+	m.ttl = newCounter("sni_analyzer_rst_ttl", "First inbound RST per flow, IPv4 TTL comparison", "source", "target", "provider", "asn", "phase", "result", "client_ttl", "rst_ttl", "delta", "ack_kib")
+	m.ttlEvents = newCounter("sni_analyzer_rst_ttl_events", "Inbound reset comparisons by confidence", "source", "result")
+	for _, result := range []string{"same", "different", "insufficient", "variable", "capture_gap"} {
+		for _, src := range []string{"client", "blackbox"} {
+			m.ttlEvents.with(src, result)
+		}
+	}
+	m.ttlOverflow = newCounter("sni_analyzer_rst_ttl_overflow", "TTL observations without detail due to label limits")
+	m.ttlOverflow.with()
+	m.overflow.with()
 	m.skips.with() // exported as zero from the start
 	return m
+}
+
+// SetMonitoringIPs configures exact IPv4 matches before the capture loop starts.
+func (m *Metrics) SetMonitoringIPs(list string) error {
+	ips := make(map[[4]byte]bool)
+	if strings.TrimSpace(list) != "" {
+		for _, raw := range strings.Split(list, ",") {
+			a, err := netip.ParseAddr(strings.TrimSpace(raw))
+			if err != nil || !a.Is4() {
+				return fmt.Errorf("MONITORING_IPS: invalid IPv4 %q", raw)
+			}
+			ips[a.As4()] = true
+		}
+	}
+	m.monitoring = ips
+	return nil
+}
+func (m *Metrics) source(ip [4]byte) string {
+	if m.monitoring[ip] {
+		return "blackbox"
+	}
+	return "client"
 }
 
 // Skipped counts a SYN ignored at the flow limit.
 func (m *Metrics) Skipped() { m.skips.with().Inc() }
 
+// Called only by the capture goroutine. Bound names and their cross-product
+// with address, geography and result. Never evict labels retained by CounterVec.
+func (m *Metrics) boundedName(name string, base []string, result string) string {
+	if !strings.Contains(name, ".") {
+		return name
+	}
+	if !m.domains[name] && len(m.domains) >= maxDomains {
+		return "overflow"
+	}
+	key := strings.Join(base, "\x00") + "\x00" + result + "\x00" + name
+	if m.domainSeries[key] {
+		return name
+	}
+	if len(m.domainSeries) >= maxDomainSeries {
+		return "overflow"
+	}
+	m.domainSeries[key] = true
+	m.domains[name] = true
+	return name
+}
+
 // Emit records one finished connection.
 func (m *Metrics) Emit(res observer.Result) {
 	g := m.geo.classify(res.Key.Client)
-	base := []string{netip.AddrFrom4(res.Key.Server).String(), g.provider, g.region}
+	base := []string{m.source(res.Key.Client), netip.AddrFrom4(res.Key.Server).String(), g.provider, g.region}
 	with := func(c *counter, extra ...string) prometheus.Counter {
-		return c.with(append(base[:3:3], extra...)...)
+		return c.with(append(base[:len(base):len(base)], extra...)...)
 	}
 	yes, no := with(m.connections, "hello"), with(m.connections, "no_hello")
 	if res.Prefix == "hello" {
@@ -183,10 +257,71 @@ func (m *Metrics) Emit(res observer.Result) {
 		with(m.hello, s)
 	}
 	with(m.hello, res.Reception).Inc()
-	with(m.sni, res.Reception, res.SNI).Inc()
+	name := m.boundedName(res.SNI, base, res.Reception)
+	with(m.sni, res.Reception, name).Inc()
+	m.recordFragment(res.Fragment, base, name)
 }
 
 // Handler serves the metrics.
 func (m *Metrics) Handler() http.Handler {
 	return promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{})
+}
+
+// Build interval labels once. Only observed combinations create series.
+var ackIntervals = func() [64]string {
+	var v [64]string
+	v[0] = "1-1023 B"
+	for i := 1; i < len(v); i++ {
+		v[i] = fmt.Sprintf("%d-<%d KiB", i, i+1)
+	}
+	return v
+}()
+
+func ackInterval(n uint32) string {
+	if n == 0 {
+		return "0 B"
+	}
+	if n >= 64*1024 {
+		return ">=64 KiB"
+	}
+	return ackIntervals[n/1024]
+}
+
+// Progress runs on the same goroutine as Emit. Only expose previously admitted names.
+func (m *Metrics) Progress(p observer.Progress) {
+	g := m.geo.classify(p.Key.Client)
+	asn, _, _ := strings.Cut(g.provider, " ")
+	if !strings.HasPrefix(asn, "AS") {
+		asn = "unknown"
+	}
+	if p.TTLState.Seen {
+		m.observeTTL(p, asn, g.provider)
+	}
+	if strings.Contains(p.Target, ".") && !m.domains[p.Target] {
+		m.overflow.with().Inc()
+		return
+	}
+	bucket := "none"
+	fine := ""
+	if p.Outcome == "stalled" || p.Outcome == "client_rst" || p.Outcome == "server_rst" || p.Outcome == "unacked" {
+		fine = ackInterval(p.Acked)
+		switch {
+		case p.Acked == 0:
+			bucket = "0"
+		case p.Acked < 8192:
+			bucket = "1-8191"
+		case p.Acked < 16384:
+			bucket = "8192-16383"
+		case p.Acked < 20480:
+			bucket = "16384-20479"
+		default:
+			bucket = "20480+"
+		}
+	}
+	v := []string{m.source(p.Key.Client), netip.AddrFrom4(p.Key.Server).String(), g.provider, g.region, asn, p.Target, p.Outcome, bucket, fine}
+	if len(m.path.seen) >= maxDomainSeries && !m.path.seen[strings.Join(v, "\x00")] {
+		m.overflow.with().Inc()
+		return
+	}
+	m.path.with(v...).Inc()
 }

@@ -1,8 +1,12 @@
 package tlshello
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"net/netip"
+	"strings"
+)
 
-// SNI returns unknown, absent, other or target. target must be lower-case ASCII.
+// SNI returns the visible DNS name by default. A configured target enables legacy grouping.
 func (m *Message) SNI(target string) string {
 	if !m.recognized || m.buf == nil {
 		return "unknown"
@@ -74,7 +78,11 @@ func parseHello(d []byte, target string) string {
 			ext[2] != 0 || int(binary.BigEndian.Uint16(ext[3:])) != size-5 {
 			return "unknown"
 		}
-		if asciiLower(ext[5:]) == target {
+		name := asciiLower(ext[5:])
+		if target == "" {
+			return dnsName(name)
+		}
+		if name == target {
 			return target
 		}
 		return "other"
@@ -91,4 +99,26 @@ func asciiLower(b []byte) string {
 		out[i] = c
 	}
 	return string(out)
+}
+
+// Only publish DNS hostnames. Single labels could collide with reserved categories.
+func dnsName(name string) string {
+	name = strings.TrimSuffix(name, ".")
+	if len(name) > 253 || !strings.Contains(name, ".") {
+		return "unknown"
+	}
+	if _, err := netip.ParseAddr(name); err == nil {
+		return "unknown"
+	}
+	for _, label := range strings.Split(name, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return "unknown"
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return "unknown"
+			}
+		}
+	}
+	return name
 }

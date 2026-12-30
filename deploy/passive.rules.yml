@@ -1,0 +1,73 @@
+groups:
+- name: passive_sni
+  interval: 30s
+  rules:
+  - record: sni:path_events:5m
+    expr: |
+      sum by(instance,address,provider,region,asn,target,outcome,acked,ack_kib) (
+        (sni_analyzer_path_total{job="tls-observer",source="client"} and (sni_analyzer_path_created{job="tls-observer",source="client"} >= time() - 300))
+        or ((sni_analyzer_path_total{job="tls-observer",source="client"} - sni_analyzer_path_total{job="tls-observer",source="client"} offset 5m)
+            and (sni_analyzer_path_created{job="tls-observer",source="client"} == sni_analyzer_path_created{job="tls-observer",source="client"} offset 5m))
+      )
+  - record: sni:sensor_ok:5m
+    expr: |
+      min by(instance) (
+        (min_over_time(up{job="tls-observer"}[5m]) == bool 1)
+        * (count_over_time(up{job="tls-observer"}[5m]) >= bool 9)
+        * (time() - sni_analyzer_capture_tick_seconds{job="tls-observer"} < bool 45)
+        * (time() - process_start_time_seconds{job="tls-observer"} > bool 300)
+        * (changes(sni_analyzer_capture_drops{job="tls-observer"}[5m]) == bool 0)
+        * (changes(sni_analyzer_capture_skipped_total{job="tls-observer"}[5m]) == bool 0)
+        * (changes(sni_analyzer_path_overflow_total{job="tls-observer"}[5m]) == bool 0)
+      ) unless on(instance) (sni:path_events:5m{outcome=~"capacity|capture_gap"} > 0)
+  - alert: SniSensorUnreliable
+    expr: |
+      max by(instance) (up{job="tls-observer"}) unless on(instance) (sni:sensor_ok:5m == 1)
+    for: 1m
+    labels:
+      severity: warning
+  - record: sni:early_observations:5m
+    expr: |
+      sum by(instance,address,provider,asn) (sni:path_events:5m{asn=~"AS[0-9]+",outcome!~"capacity|capture_gap|reused"})
+  - record: sni:early_ratio:5m
+    expr: |
+      (sum by(instance,address,provider,asn) (sni:path_events:5m{outcome=~"syn_only|no_final_ack|no_payload|partial"}) or 0 * sni:early_observations:5m)
+      / (sni:early_observations:5m >= 100) and on(instance) (sni:sensor_ok:5m == 1)
+  - record: sni:early_baseline:1h
+    expr: |
+      avg_over_time(sni:early_ratio:5m[1h] offset 10m) and (count_over_time(sni:early_ratio:5m[1h] offset 10m) >= 60)
+  - alert: SniEarlyFailures
+    expr: |
+      (sni:early_ratio:5m >= sni:early_baseline:1h + 0.20)
+      and (sni:early_ratio:5m >= 3 * sni:early_baseline:1h)
+    for: 5m
+    labels:
+      severity: warning
+  - record: sni:delivery_observations:5m
+    expr: |
+      sum by(instance,address,provider,asn,target) (sni:path_events:5m{asn=~"AS[0-9]+",target=~".+[.].+",outcome=~"acked_64k|short_acked|client_fin|server_fin|client_rst|server_rst|unacked|stalled|no_reply|window_end"})
+  - record: sni:delivery_ratio:5m
+    expr: |
+      (sum by(instance,address,provider,asn,target) (sni:path_events:5m{outcome=~"unacked|stalled|client_rst"}) or 0 * sni:delivery_observations:5m)
+      / (sni:delivery_observations:5m >= 100) and on(instance) (sni:sensor_ok:5m == 1)
+  - record: sni:delivery_baseline:1h
+    expr: |
+      avg_over_time(sni:delivery_ratio:5m[1h] offset 10m) and (count_over_time(sni:delivery_ratio:5m[1h] offset 10m) >= 60)
+  - alert: SniDeliveryAnomaly
+    expr: |
+      (sni:delivery_ratio:5m >= sni:delivery_baseline:1h + 0.20)
+      and (sni:delivery_ratio:5m >= 3 * sni:delivery_baseline:1h)
+    for: 5m
+    labels:
+      severity: warning
+  - record: sni:early_volume:1h
+    expr: |
+      avg_over_time(sni:early_observations:5m[1h] offset 15m) and (count_over_time(sni:early_observations:5m[1h] offset 15m) >= 100)
+  - alert: SniTrafficCollapse
+    expr: |
+      (sni:early_observations:5m < 0.1 * (sni:early_volume:1h >= 100))
+      and on(instance) (sni:sensor_ok:5m == 1)
+      and on(instance,address) (sum by(instance,address) (sni:early_observations:5m) >= 100)
+    for: 5m
+    labels:
+      severity: warning

@@ -1,4 +1,4 @@
 scrape_configs:
-  - job_name: beamdy-passive
+  - job_name: tls-observer
     static_configs:
       - targets: ['127.0.0.1:9819']

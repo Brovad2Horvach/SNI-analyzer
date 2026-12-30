@@ -4,8 +4,8 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
-# Must define INTERFACE, ADDRESSES and DOMAIN.
-EnvironmentFile=/etc/beamdy/tls-observer.env
+# Must define INTERFACE and ADDRESSES.
+EnvironmentFile=/etc/sni_analyzer/tls-observer.env
 ExecStart=/usr/local/bin/tls-observer
 Restart=on-failure
 RestartSec=2

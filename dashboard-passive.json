@@ -1,0 +1,522 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Центральный Prometheus",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "title": "SNI · Массовые сбои TCP",
+  "uid": "sni-passive-v1",
+  "id": null,
+  "version": 1,
+  "schemaVersion": 39,
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "tags": [
+    "TLS",
+    "SNI",
+    "nginx"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "description": "Пассивные наблюдения TCP/443. Требуются passive.rules.yml и обновлённый анализатор.",
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Активные тревоги · включая качество захвата",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "ALERTS{instance=\"$host\",alertstate=\"firing\",alertname=~\"Sni(EarlyFailures|DeliveryAnomaly|SensorUnreliable|TrafficCollapse)\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{provider}} · {{target}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "asn": true,
+              "severity": true,
+              "alertstate": true
+            },
+            "indexByName": {
+              "alertname": 0,
+              "target": 1,
+              "provider": 2,
+              "address": 3,
+              "Value": 4
+            },
+            "renameByName": {
+              "alertname": "Тревога",
+              "target": "Домен",
+              "provider": "Сеть клиента",
+              "address": "IP сервера",
+              "Value": "Активна"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Активна",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "После ClientHello · доля обрывов и зависаний за 5 мин",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 14,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "topk(15,sni:delivery_ratio:5m{instance=\"$host\"} > 0)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{provider}} · {{target}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "asn": true,
+              "severity": true,
+              "alertstate": true
+            },
+            "indexByName": {
+              "target": 0,
+              "provider": 1,
+              "address": 2,
+              "Value": 3
+            },
+            "renameByName": {
+              "target": "Домен",
+              "provider": "Сеть клиента",
+              "address": "IP сервера",
+              "Value": "Доля"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Доля",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "До полного ClientHello · доля сбоев за 5 мин",
+      "gridPos": {
+        "x": 14,
+        "y": 5,
+        "w": 10,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "topk(15,sni:early_ratio:5m{instance=\"$host\"} > 0)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{provider}} · {{target}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "asn": true,
+              "severity": true,
+              "alertstate": true
+            },
+            "indexByName": {
+              "provider": 0,
+              "address": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "provider": "Сеть клиента",
+              "address": "IP сервера",
+              "Value": "Доля"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Доля",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Что произошло за 5 мин · включая малые выборки и серверные сбросы",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "topk(50,sni:path_events:5m{instance=\"$host\",outcome=~\"client_rst|server_rst|unacked|stalled|no_reply|partial|no_payload|no_final_ack|syn_only|capacity|capture_gap\"} > 0)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{provider}} · {{target}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "asn": true,
+              "severity": true,
+              "alertstate": true
+            },
+            "indexByName": {
+              "target": 0,
+              "provider": 1,
+              "address": 2,
+              "outcome": 3,
+              "acked": 4,
+              "Value": 5
+            },
+            "renameByName": {
+              "target": "Домен",
+              "provider": "Сеть клиента",
+              "address": "IP сервера",
+              "outcome": "Наблюдение",
+              "acked": "Подтверждено, байт",
+              "Value": "Случаев"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Случаев",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "После ClientHello · динамика по доменам и сетям",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "topk(5,sni:delivery_ratio:5m{instance=\"$host\"})",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{provider}} · {{target}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "text",
+      "title": "Как читать",
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Доли видны от **100 наблюдений** за 5 минут при исправном захвате. Пустая панель может означать недостаток данных. **stalled** — ACK остановились, **unacked** — подтверждений нет, **client_rst / server_rst** — сброс со стороны клиента / сервера. Сравните сети для одного домена."
+      }
+    },
+    {
+      "id": 7,
+      "title": "Входящие RST · сравнение TTL за 15 мин",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(result)(increase(sni_analyzer_rst_ttl_events_total{job=\"tls-observer\",instance=\"$host\",source=\"client\"}[15m]))",
+          "legendFormat": "{{result}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Обрывы по подтверждённому объёму · 5 мин",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(ack_kib,outcome)(sni:path_events:5m{instance=\"$host\",outcome=~\"client_rst|server_rst|unacked|stalled\"})",
+          "legendFormat": "{{outcome}} · {{ack_kib}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Обрывы по регионам и провайдерам · 5 мин",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(20,sum by(region,provider,outcome)(sni:path_events:5m{instance=\"$host\",outcome=~\"client_rst|server_rst|unacked|stalled|partial|no_payload|no_final_ack|syn_only\"}) > 0)",
+          "legendFormat": "{{region}} · {{provider}} · {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Пропущенные детали · 15 мин",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(sni_analyzer_fragment_overflow_total{job=\"tls-observer\",instance=\"$host\"}[15m])",
+          "legendFormat": "fragment"
+        },
+        {
+          "refId": "B",
+          "expr": "increase(sni_analyzer_path_overflow_total{job=\"tls-observer\",instance=\"$host\"}[15m])",
+          "legendFormat": "path"
+        },
+        {
+          "refId": "C",
+          "expr": "increase(sni_analyzer_rst_ttl_overflow_total{job=\"tls-observer\",instance=\"$host\"}[15m])",
+          "legendFormat": "rst_ttl"
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "Сервер",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "query": {
+          "query": "label_values(up{job=\"tls-observer\"}, instance)",
+          "refId": "StandardVariableQuery"
+        },
+        "definition": "label_values(up{job=\"tls-observer\"}, instance)",
+        "sort": 1,
+        "refresh": 2,
+        "multi": false,
+        "includeAll": false,
+        "allValue": null,
+        "current": {},
+        "options": []
+      }
+    ]
+  }
+}

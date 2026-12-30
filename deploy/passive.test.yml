@@ -1,0 +1,355 @@
+rule_files: [passive.rules.yml]
+evaluation_interval: 30s
+tests:
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+20x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x149 20+20x30'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="blackbox",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="no_payload"}'
+    values: '0+100x180'
+  - series: 'sni_analyzer_path_created{source="blackbox",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="no_payload"}'
+    values: '0+0x180'
+  promql_expr_test:
+  - expr: 'sni:path_events:5m{outcome="no_payload"}'
+    eval_time: 88m
+    exp_samples: []
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        instance: edge
+        address: 192.0.2.1
+        asn: AS64500
+        provider: AS64500 Demo
+        target: example.org
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts: []
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+20x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="unknown",outcome="no_final_ack"}'
+    values: '0+0x149 20+20x30'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="unknown",outcome="no_final_ack"}'
+    values: '0+0x180'
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        instance: edge
+        address: 192.0.2.1
+        asn: AS64500
+        provider: AS64500 Demo
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts: []
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x149 1+1x30'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+20x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x149 20+20x30'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        instance: edge
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+1x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x149 1+1x30'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts: []
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+20x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+20x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts: []
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x149 1+1x30'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+20x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x149 20+20x30'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        instance: edge
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+20x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="server_rst"}'
+    values: '0+0x149 20+20x30'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="server_rst"}'
+    values: '0+0x180'
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts: []
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+20x149 2980+0x30'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64501",provider="AS64501 Control",target="example.org",outcome="acked_64k"}'
+    values: '0+20x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64501",provider="AS64501 Control",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        instance: edge
+        address: 192.0.2.1
+        asn: AS64500
+        provider: AS64500 Demo
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts: []
+- interval: 30s
+  input_series:
+  - series: 'up{job="tls-observer",instance="edge"}'
+    values: '1+0x180'
+  - series: 'process_start_time_seconds{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_tick_seconds{job="tls-observer",instance="edge"}'
+    values: '0+30x180'
+  - series: 'sni_analyzer_capture_drops{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_capture_skipped_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_overflow_total{job="tls-observer",instance="edge"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+20x149 2980+0x30'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="acked_64k"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_total{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  - series: 'sni_analyzer_path_created{source="client",job="tls-observer",instance="edge",address="192.0.2.1",asn="AS64500",provider="AS64500 Demo",target="example.org",outcome="stalled"}'
+    values: '0+0x180'
+  alert_rule_test:
+  - eval_time: 88m
+    alertname: SniTrafficCollapse
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniDeliveryAnomaly
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniEarlyFailures
+    exp_alerts: []
+  - eval_time: 88m
+    alertname: SniSensorUnreliable
+    exp_alerts: []

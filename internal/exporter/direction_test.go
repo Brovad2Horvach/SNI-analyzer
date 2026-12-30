@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"beamdy/tls-observer/internal/mmdbtest"
-	"beamdy/tls-observer/internal/observer"
+	"sni_analyzer/tls-observer/internal/mmdbtest"
+	"sni_analyzer/tls-observer/internal/observer"
 )
 
 // address is the local IP; provider comes from the remote client.
@@ -49,7 +49,7 @@ func TestLabelsFromDirection(t *testing.T) {
 	w := httptest.NewRecorder()
 	m.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
 	body := w.Body.String()
-	want := `beamdy_tcp_connections_total{address="10.0.0.1",outcome="no_hello",provider="AS64501 Client",region="?? / Unknown"} 1`
+	want := `sni_analyzer_tcp_connections_total{address="10.0.0.1",outcome="no_hello",provider="AS64501 Client",region="?? / Unknown",source="client"} 1`
 	if !strings.Contains(body, want) {
 		t.Errorf("missing %s", want)
 	}

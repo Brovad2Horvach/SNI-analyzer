@@ -1,0 +1,30 @@
+groups:
+- name: legacy_beamdy
+  interval: 15s
+  rules:
+  - record: beamdy_capture_tick_seconds
+    expr: sni_analyzer_capture_tick_seconds{job="beamdy-passive"}
+  - record: beamdy_capture_drops
+    expr: sni_analyzer_capture_drops{job="beamdy-passive"}
+  - record: beamdy_hello_pending
+    expr: sni_analyzer_hello_pending{job="beamdy-passive"}
+  - record: beamdy_capture_skipped_total
+    expr: sni_analyzer_capture_skipped_total{job="beamdy-passive"}
+  - record: beamdy_capture_skipped_created
+    expr: sni_analyzer_capture_skipped_created{job="beamdy-passive"}
+  - record: beamdy_tcp_connections_total
+    expr: sum without(source) (sni_analyzer_tcp_connections_total{job="beamdy-passive",source="client"})
+  - record: beamdy_tcp_connections_created
+    expr: sum without(source) (sni_analyzer_tcp_connections_created{job="beamdy-passive",source="client"})
+  - record: beamdy_tcp_prefix_total
+    expr: sum without(source) (sni_analyzer_tcp_prefix_total{job="beamdy-passive",source="client"})
+  - record: beamdy_tcp_prefix_created
+    expr: sum without(source) (sni_analyzer_tcp_prefix_created{job="beamdy-passive",source="client"})
+  - record: beamdy_clienthello_total
+    expr: sum without(source) (sni_analyzer_clienthello_total{job="beamdy-passive",source="client"})
+  - record: beamdy_clienthello_created
+    expr: sum without(source) (sni_analyzer_clienthello_created{job="beamdy-passive",source="client"})
+  - record: beamdy_sni_total
+    expr: sum without(source) (sni_analyzer_sni_total{job="beamdy-passive",source="client"})
+  - record: beamdy_sni_created
+    expr: sum without(source) (sni_analyzer_sni_created{job="beamdy-passive",source="client"})

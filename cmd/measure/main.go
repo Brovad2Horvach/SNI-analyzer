@@ -1,31 +1,43 @@
 package main
 
 import (
-	"beamdy/tls-observer/internal/exporter"
-	"beamdy/tls-observer/internal/observer"
 	"encoding/binary"
 	"fmt"
 	"net/netip"
 	"os"
+	"path/filepath"
+	"sni_analyzer/tls-observer/internal/exporter"
+	"sni_analyzer/tls-observer/internal/observer"
 	"syscall"
 	"time"
 )
 
 func main() {
-	geo, e := exporter.OpenGeo("/var/lib/beamdy-geo/asn.mmdb", "/var/lib/beamdy-geo/city.mmdb")
+	dir := os.Getenv("GEO_DIR")
+	if dir == "" {
+		dir = "/var/lib/sni_analyzer-geo"
+	}
+	geo, e := exporter.OpenGeo(filepath.Join(dir, "asn.mmdb"), filepath.Join(dir, "city.mmdb"))
 	if e != nil {
 		panic(e)
 	}
 	m := exporter.New(geo)
 	counts := map[string]int{}
 	obs := observer.New("example.org", []netip.Addr{netip.MustParseAddr("192.0.2.1")}, func(r observer.Result) { counts[r.Reception+"/"+r.SNI]++; m.Emit(r) }, m.Skipped)
+	obs.TrackProgress(m.Progress)
 	buf, e := os.ReadFile("frames")
 	if e != nil {
 		panic(e)
 	}
 	var frames [][]byte
 	for len(buf) > 0 {
+		if len(buf) < 2 {
+			panic("truncated frame length")
+		}
 		n := int(binary.BigEndian.Uint16(buf))
+		if n > len(buf)-2 {
+			panic("truncated frame")
+		}
 		frames = append(frames, buf[2:2+n])
 		buf = buf[2+n:]
 	}
